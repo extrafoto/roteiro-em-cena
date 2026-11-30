@@ -1,6 +1,7 @@
 export const width = 1080;
 export const height = 1920;
 export const fps = 30;
+export const zoomAmount = 0.08;
 export const entranceFrames = 16;
 export const fadeFrames = 8;
 export const watermark = new Image();
@@ -39,7 +40,18 @@ export function layout(ctx, text, mode) {
   };
 }
 
-export function paint(ctx, scene, details, frame = entranceFrames, fade = 0) {
+export function paintBackground(ctx, image, zoom = 1) {
+  ctx.fillStyle = '#17221d';
+  ctx.fillRect(0, 0, width, height);
+  if (image) {
+    const scale = Math.max(width / image.width, height / image.height) * zoom;
+    const w = image.width * scale;
+    const h = image.height * scale;
+    ctx.drawImage(image, (width - w) / 2, (height - h) / 2, w, h);
+  }
+}
+
+export function paint(ctx, scene, details, frame, fade = 0, layers = true) {
   if (scene.closing) {
     ctx.fillStyle = '#000';
     ctx.fillRect(0, 0, width, height);
@@ -50,14 +62,13 @@ export function paint(ctx, scene, details, frame = entranceFrames, fade = 0) {
     }
     return;
   }
-  ctx.fillStyle = '#17221d';
-  ctx.fillRect(0, 0, width, height);
-  if (scene.image) {
-    const image = scene.image;
-    const scale = Math.max(width / image.width, height / image.height);
-    const w = image.width * scale;
-    const h = image.height * scale;
-    ctx.drawImage(image, (width - w) / 2, (height - h) / 2, w, h);
+  const moving = frame !== undefined;
+  frame ??= entranceFrames;
+  if (layers) {
+    const progress = moving ? Math.min(1, frame / (Math.round(details.seconds * fps) - 1)) : 0;
+    paintBackground(ctx, scene.image, 1 + zoomAmount * progress ** 2 * (3 - 2 * progress));
+  } else {
+    ctx.clearRect(0, 0, width, height);
   }
   const shade = ctx.createLinearGradient(0, 800, 0, height);
   shade.addColorStop(0, '#0000');
