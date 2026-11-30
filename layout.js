@@ -2,6 +2,12 @@ export const width = 1080;
 export const height = 1920;
 export const fps = 30;
 export const zoomAmount = 0.08;
+export const defaultLetteringY = 1430;
+export const maxLetteringY = 1720;
+
+export function minLetteringY(lineCount) {
+  return Math.min(maxLetteringY, 200 + lineCount * 69);
+}
 export const entranceFrames = 16;
 export const fadeFrames = 8;
 export const watermark = new Image();
@@ -80,7 +86,10 @@ export function paint(ctx, scene, details, frame, fade = 0, layers = true) {
   ctx.save();
   const progress = Math.min(1, frame / (entranceFrames - 1));
   ctx.translate(-width * (1 - progress) ** 3, 0);
-  const start = 1430 - details.lines.length * 69;
+  const bottom = Math.min(maxLetteringY, Math.max(
+    minLetteringY(details.lines.length), scene.letteringY ?? defaultLetteringY,
+  ));
+  const start = bottom - details.lines.length * 69;
   for (const [index, line] of details.lines.entries()) {
     const y = start + index * 69;
     ctx.fillStyle = '#101312cc';

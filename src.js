@@ -1,5 +1,5 @@
 import './style.css';
-import { layout, paint, fps, fadeFrames, brandReady, closingSeconds } from './layout.js';
+import { layout, paint, fps, fadeFrames, brandReady, closingSeconds, defaultLetteringY, minLetteringY, maxLetteringY } from './layout.js';
 
 const find = id => document.getElementById(id);
 const ctx = find('frame').getContext('2d');
@@ -17,7 +17,7 @@ function element(tag, text, action) {
 }
 
 function createScene(text = '') {
-  return { text, image: null, filename: '', credit: '' };
+  return { text, image: null, filename: '', credit: '', letteringY: defaultLetteringY };
 }
 
 function stop() {
@@ -139,6 +139,39 @@ function renderEditor() {
       active = index;
       refresh();
     });
+    const position = element('input');
+    position.id = 'lettering-' + index;
+    position.type = 'range';
+    position.max = String(maxLetteringY);
+    position.step = '1';
+    const positionLabel = element('label', 'Altura do texto');
+    positionLabel.htmlFor = position.id;
+    const positionRow = element('div');
+    positionRow.className = 'lettering-control';
+    const syncPosition = () => {
+      const minimum = minLetteringY(details(scene).lines.length);
+      position.min = String(minimum);
+      position.value = String(Math.max(minimum, scene.letteringY));
+      const percent = Math.round((Number(position.value) - minimum) * 100 / (maxLetteringY - minimum || 1));
+      position.setAttribute('aria-valuetext', percent + '% do percurso de cima para baixo');
+    };
+    const reset = element('button', 'Restaurar altura', () => {
+      stop();
+      scene.letteringY = defaultLetteringY;
+      active = index;
+      syncPosition();
+      refresh();
+    });
+    position.addEventListener('input', () => {
+      stop();
+      active = index;
+      scene.letteringY = Number(position.value);
+      syncPosition();
+      refresh();
+    });
+    input.addEventListener('input', syncPosition);
+    syncPosition();
+    positionRow.append(positionLabel, position, reset);
     const footer = element('footer');
     const attach = element('button', scene.image ? 'Trocar foto' : 'Anexar foto', () => file.click());
     const split = element('button', 'Dividir no cursor', () => {
@@ -150,7 +183,7 @@ function renderEditor() {
         return;
       }
       scene.text = before;
-      scenes.splice(index + 1, 0, createScene(after));
+      scenes.splice(index + 1, 0, { ...createScene(after), letteringY: scene.letteringY });
       active = index + 1;
       updateStructure();
       find('scene-' + active).focus();
@@ -164,7 +197,7 @@ function renderEditor() {
     });
     footer.append(attach, file, split, remove);
     if (scene.image) footer.append(element('small', scene.filename), credit);
-    row.append(label, input, badge, footer);
+    row.append(label, input, badge, positionRow, footer);
     return row;
   });
   find('editor').replaceChildren(...rows);
@@ -230,7 +263,7 @@ find('export').onclick = async () => {
     const failedCopy = imageCopies.find(result => result.status === 'rejected');
     if (failedCopy) throw failedCopy.reason;
     const { exportVideo } = await import('./export.js');
-    snapshot.push({ closing: true, details: { seconds: closingSeconds } });
+    snapshot.push({ closing: true, details: { seconds: closingSeconds, defaultLetteringY, minLetteringY, maxLetteringY } });
     const blob = await exportVideo(snapshot, report);
     if (downloadURL) URL.revokeObjectURL(downloadURL);
     downloadURL = URL.createObjectURL(blob);

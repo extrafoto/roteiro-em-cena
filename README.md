@@ -17,3 +17,5 @@ Cole um roteiro com parágrafos separados por linhas em branco ou adicione cenas
 A primeira versão exporta MP4 H.264 a 1080 × 1920 e 30 fps, com zoom suave nas fotos, entrada do texto pela esquerda, fade entre cenas, marca-d’água de O Globo e sem áudio. O processamento e os arquivos de mídia ficam no navegador. O editor permanece na sessão atual, então exporte antes de fechar a página.
 
 O encerramento usa por quatro segundos o quadro final do fechamento vertical de O Globo fornecido no repositório do bot. Esse tempo é incluído na prévia e na duração total.
+
+Use **Altura do texto** em cada cena para mover o lettering e a tarja juntos. A prévia e o MP4 usam a mesma posição.
