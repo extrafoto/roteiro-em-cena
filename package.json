@@ -1,0 +1,17 @@
+{
+  "name": "roteiro-em-cena",
+  "version": "1.0.0",
+  "description": "",
+  "scripts": {
+    "dev": "node prepare.mjs && vite",
+    "build": "node prepare.mjs && vite build",
+    "preview": "vite preview"
+  },
+  "type": "module",
+  "dependencies": {
+    "@ffmpeg/core": "0.12.10",
+    "@ffmpeg/ffmpeg": "0.12.15",
+    "vite": "7.2.2"
+  },
+  "private": true
+}

@@ -1,0 +1,225 @@
+import './style.css';
+import { layout, paint } from './layout.js';
+
+const find = id => document.getElementById(id);
+const ctx = find('frame').getContext('2d');
+const scenes = [];
+let active = 0;
+let timer;
+let exporting = false;
+let downloadURL;
+
+function element(tag, text, action) {
+  const node = document.createElement(tag);
+  if (text) node.textContent = text;
+  if (action) node.addEventListener('click', action);
+  return node;
+}
+
+function createScene(text = '') {
+  return { text, image: null, filename: '', credit: '' };
+}
+
+function stop() {
+  clearTimeout(timer);
+  timer = undefined;
+  find('play').textContent = '▶ Reproduzir';
+}
+
+function details(scene) {
+  return layout(ctx, scene.text, find('mode').value);
+}
+
+function preview() {
+  const scene = scenes[active];
+  paint(ctx, scene, details(scene));
+  find('clock').textContent = 'Cena ' + (active + 1) + ' de ' + scenes.length;
+}
+
+function refresh() {
+  const cards = find('cards');
+  const buttons = [];
+  let total = 0;
+  for (const [index, scene] of scenes.entries()) {
+    const data = details(scene);
+    total += data.seconds;
+    const card = element('button', 'Cena ' + (index + 1) + ' · ' + data.seconds + ' s', () => {
+      stop();
+      active = index;
+      refresh();
+    });
+    card.className = 'card';
+    card.style.width = Math.max(105, data.seconds * 12) + 'px';
+    card.setAttribute('aria-current', String(index === active));
+    card.append(element('small', scene.image ? 'Foto anexada' : 'Fundo padrão'));
+    buttons.push(card);
+    const badge = find('badge-' + index);
+    if (badge) {
+      badge.textContent = data.count + ' palavras · ' + data.lines.length + ' linhas · ' + data.seconds + ' s'
+        + (data.overflow ? ' · Texto excede a tela' : data.warning ? ' · Considere dividir' : '');
+      badge.className = data.overflow || data.warning ? 'warn' : '';
+    }
+  }
+  cards.replaceChildren(...buttons);
+  find('total').textContent = 'Total · ' + total.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' s';
+  find('export').disabled = exporting || scenes.some(scene => !scene.text.trim() || details(scene).overflow);
+  preview();
+}
+
+function updateStructure() {
+  stop();
+  renderEditor();
+  refresh();
+}
+
+function renderEditor() {
+  const rows = scenes.map((scene, index) => {
+    const row = element('article');
+    const id = 'scene-' + index;
+    const label = element('label', 'Cena ' + (index + 1));
+    label.htmlFor = id;
+    const input = element('textarea');
+    input.id = id;
+    input.rows = 3;
+    input.value = scene.text;
+    const badge = element('small');
+    badge.id = 'badge-' + index;
+    input.addEventListener('input', () => {
+      stop();
+      scene.text = input.value;
+      active = index;
+      refresh();
+    });
+
+    const file = element('input');
+    file.type = 'file';
+    file.accept = 'image/png,image/jpeg,image/webp';
+    file.hidden = true;
+    file.addEventListener('change', async () => {
+      const selected = file.files[0];
+      if (!selected) return;
+      try {
+        const image = await createImageBitmap(selected);
+        if (!scenes.includes(scene)) {
+          image.close();
+          return;
+        }
+        scene.image?.close();
+        scene.image = image;
+        scene.filename = selected.name;
+        active = scenes.indexOf(scene);
+        updateStructure();
+      } catch {
+        find('status').textContent = 'Não foi possível abrir a imagem. Use JPG, PNG ou WebP.';
+      }
+    });
+    const credit = element('input');
+    credit.type = 'text';
+    credit.placeholder = 'Crédito da imagem';
+    credit.setAttribute('aria-label', 'Crédito da cena ' + (index + 1));
+    credit.maxLength = 100;
+    credit.value = scene.credit;
+    credit.addEventListener('input', () => {
+      scene.credit = credit.value;
+      active = index;
+      refresh();
+    });
+    const footer = element('footer');
+    const attach = element('button', scene.image ? 'Trocar foto' : 'Anexar foto', () => file.click());
+    const split = element('button', 'Dividir no cursor', () => {
+      const position = input.selectionStart;
+      const before = input.value.slice(0, position).trim();
+      const after = input.value.slice(position).trim();
+      if (!before || !after) {
+        find('status').textContent = 'Posicione o cursor entre dois trechos do texto.';
+        return;
+      }
+      scene.text = before;
+      scenes.splice(index + 1, 0, createScene(after));
+      active = index + 1;
+      updateStructure();
+      find('scene-' + active).focus();
+    });
+    const remove = element('button', 'Excluir cena', () => {
+      scene.image?.close();
+      scenes.splice(index, 1);
+      if (!scenes.length) scenes.push(createScene());
+      active = Math.min(index, scenes.length - 1);
+      updateStructure();
+    });
+    footer.append(attach, file, split, remove);
+    if (scene.image) footer.append(element('small', scene.filename), credit);
+    row.append(label, input, badge, footer);
+    return row;
+  });
+  find('editor').replaceChildren(...rows);
+}
+
+find('add').onclick = () => {
+  scenes.push(createScene());
+  active = scenes.length - 1;
+  updateStructure();
+  find('scene-' + active).focus();
+};
+find('mode').onchange = () => { stop(); refresh(); };
+const dialog = find('import-dialog');
+find('paste').onclick = () => { dialog.returnValue = ''; dialog.showModal(); };
+dialog.onclose = () => {
+  if (dialog.returnValue !== 'import') return;
+  const paragraphs = find('script').value.split(/\n[ \t\r]*\n/u).map(text => text.trim()).filter(Boolean);
+  if (!paragraphs.length) return;
+  if (scenes.length === 1 && !scenes[0].text && !scenes[0].image) scenes.pop();
+  active = scenes.length;
+  scenes.push(...paragraphs.map(createScene));
+  find('script').value = '';
+  updateStructure();
+};
+find('play').onclick = () => {
+  if (timer) { stop(); return; }
+  active = 0;
+  const playNext = () => {
+    refresh();
+    find('play').textContent = '⏹ Parar';
+    timer = setTimeout(() => {
+      if (active + 1 >= scenes.length) { stop(); return; }
+      active += 1;
+      playNext();
+    }, details(scenes[active]).seconds * 1000);
+  };
+  playNext();
+};
+find('export').onclick = async () => {
+  exporting = true;
+  refresh();
+  const snapshot = scenes.map(scene => ({ ...scene, details: details(scene) }));
+  const copiedImages = [];
+  const report = message => { find('status').textContent = message; };
+  try {
+    const imageCopies = await Promise.allSettled(snapshot.map(async scene => {
+      if (!scene.image) return;
+      scene.image = await createImageBitmap(scene.image);
+      copiedImages.push(scene.image);
+    }));
+    const failedCopy = imageCopies.find(result => result.status === 'rejected');
+    if (failedCopy) throw failedCopy.reason;
+    const { exportVideo } = await import('./export.js');
+    const blob = await exportVideo(snapshot, report);
+    if (downloadURL) URL.revokeObjectURL(downloadURL);
+    downloadURL = URL.createObjectURL(blob);
+    const link = element('a', 'Baixar novamente');
+    link.href = downloadURL;
+    link.download = 'roteiro-em-cena.mp4';
+    report('Vídeo pronto. ');
+    find('status').append(link);
+    link.click();
+  } catch (error) {
+    report('Falha na exportação. ' + error.message);
+  } finally {
+    copiedImages.forEach(image => image.close());
+    exporting = false;
+    refresh();
+  }
+};
+
+scenes.push(createScene());
+updateStructure();

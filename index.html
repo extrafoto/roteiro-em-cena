@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Roteiro em Cena</title>
+</head>
+<body>
+  <header><div class="brand"><span aria-hidden="true">▶</span> Roteiro em Cena</div><button id="export" class="primary">Exportar MP4</button></header>
+  <main>
+    <div class="workspace">
+      <section class="editor">
+        <div class="heading"><h1>Roteiro</h1><label>Ritmo <select id="mode"><option value="adaptive">Adaptativo</option><option value="fixed">10 s por cena</option></select></label></div>
+        <p>Edite o texto de cada cena ou cole um roteiro para dividir por parágrafos.</p>
+        <button id="paste">Colar roteiro</button>
+        <div id="editor"></div>
+        <button id="add">+ Adicionar cena</button>
+      </section>
+      <section class="preview">
+        <div class="heading"><h2>Prévia</h2><span>9:16</span></div>
+        <canvas id="frame" width="1080" height="1920" aria-label="Prévia vertical da cena"></canvas>
+        <div class="controls"><button id="play">▶ Reproduzir</button><span id="clock"></span></div>
+      </section>
+    </div>
+    <section class="timeline">
+      <div class="heading"><h2>Cenas</h2><span id="total"></span></div>
+      <div id="cards"></div>
+    </section>
+    <p id="status" role="status"></p>
+  </main>
+  <dialog id="import-dialog">
+    <form method="dialog">
+      <h2>Colar roteiro</h2>
+      <label for="script">Separe os parágrafos com uma linha em branco. As cenas serão adicionadas ao projeto.</label>
+      <textarea id="script" rows="8"></textarea>
+      <div class="controls"><button value="cancel">Cancelar</button><button class="primary" value="import">Criar cenas</button></div>
+    </form>
+  </dialog>
+  <script type="module" src="/src.js"></script>
+</body>
+</html>
