@@ -17,7 +17,9 @@ button:hover,button[aria-current=true]{border-color:var(--accent)}
 button:disabled{opacity:.55;cursor:default}
 .primary{background:var(--accent);color:#18200c;font-weight:700}
 textarea{width:100%;line-height:1.45;resize:vertical;margin:8px 0;display:block}
-article{padding:13px 0;border-bottom:1px solid var(--border)}
+article{padding:12px;border:2px solid transparent;border-radius:10px;margin:4px 0}
+article[aria-current=true]{border-color:#a9e84e;background:#242d20}
+article[aria-current=true]>label{color:var(--accent);font-weight:700}
 article:last-child{margin-bottom:12px}
 article footer{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
 article footer button{font-size:13px}

@@ -41,6 +41,17 @@ function preview(frame, fade) {
   find('clock').textContent = 'Cena ' + (active + 1) + ' de ' + scenes.length;
 }
 
+function revealActiveScene() {
+  const editor = find('editor');
+  const row = find('editor-scene-' + active);
+  if (!row) return;
+  const viewport = editor.getBoundingClientRect();
+  const bounds = row.getBoundingClientRect();
+  if (bounds.top < viewport.top || bounds.bottom > viewport.bottom) {
+    editor.scrollTop += bounds.top - viewport.top;
+  }
+}
+
 function refresh() {
   const cards = find('cards');
   const buttons = [];
@@ -52,12 +63,14 @@ function refresh() {
       stop();
       active = index;
       refresh();
+      revealActiveScene();
     });
     card.className = 'card';
     card.style.width = Math.max(105, data.seconds * 12) + 'px';
     card.setAttribute('aria-current', String(index === active));
     card.append(element('small', scene.image ? 'Foto anexada' : 'Fundo padrão'));
     buttons.push(card);
+    find('editor-scene-' + index).setAttribute('aria-current', String(index === active));
     const badge = find('badge-' + index);
     if (badge) {
       badge.textContent = data.count + ' palavras · ' + data.lines.length + ' linhas · ' + data.seconds + ' s'
@@ -89,6 +102,19 @@ function updateStructure() {
 function renderEditor() {
   const rows = scenes.map((scene, index) => {
     const row = element('article');
+    row.id = 'editor-scene-' + index;
+    row.addEventListener('click', () => {
+      if (active === index || scenes[index] !== scene || !row.isConnected) return;
+      stop();
+      active = index;
+      refresh();
+    });
+    row.addEventListener('focusin', () => {
+      if (active === index) return;
+      stop();
+      active = index;
+      refresh();
+    });
     const id = 'scene-' + index;
     const label = element('label', 'Cena ' + (index + 1));
     label.htmlFor = id;
