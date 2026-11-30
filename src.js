@@ -1,5 +1,5 @@
 import './style.css';
-import { layout, paint, fps, fadeFrames, watermarkReady } from './layout.js';
+import { layout, paint, fps, fadeFrames, brandReady, closingSeconds } from './layout.js';
 
 const find = id => document.getElementById(id);
 const ctx = find('frame').getContext('2d');
@@ -32,6 +32,11 @@ function details(scene) {
 
 function preview(frame, fade) {
   const scene = scenes[active];
+  if (!scene) {
+    paint(ctx, { closing: true }, null, frame, fade);
+    find('clock').textContent = 'Fechamento · ' + closingSeconds + ' s';
+    return;
+  }
   paint(ctx, scene, details(scene), frame, fade);
   find('clock').textContent = 'Cena ' + (active + 1) + ' de ' + scenes.length;
 }
@@ -60,6 +65,15 @@ function refresh() {
       badge.className = data.overflow || data.warning ? 'warn' : '';
     }
   }
+  const closing = element('button', 'Fechamento · ' + closingSeconds + ' s', () => {
+    stop();
+    active = scenes.length;
+    refresh();
+  });
+  closing.className = 'card';
+  closing.setAttribute('aria-current', String(active === scenes.length));
+  buttons.push(closing);
+  total += closingSeconds;
   cards.replaceChildren(...buttons);
   find('total').textContent = 'Total · ' + total.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' s';
   find('export').disabled = exporting || scenes.some(scene => !scene.text.trim() || details(scene).overflow);
@@ -179,18 +193,18 @@ find('play').onclick = () => {
   if (timer) { stop(); preview(); return; }
   active = 0;
   const playNext = start => {
-    const frames = Math.round(details(scenes[active]).seconds * fps);
+    const frames = Math.round((scenes[active] ? details(scenes[active]).seconds : closingSeconds) * fps);
     const step = now => {
       const frame = Math.floor((now - start) * fps / 1000);
       if (frame >= frames) {
-        if (active + 1 >= scenes.length) { stop(); preview(); return; }
+        if (active >= scenes.length) { stop(); preview(); return; }
         active += 1;
         refresh();
         playNext(now);
         return;
       }
       const fadeIn = active > 0 ? 1 - frame / fadeFrames : 0;
-      const fadeOut = active + 1 < scenes.length ? 1 - (frames - 1 - frame) / fadeFrames : 0;
+      const fadeOut = active < scenes.length ? 1 - (frames - 1 - frame) / fadeFrames : 0;
       preview(frame, Math.max(0, fadeIn, fadeOut));
       timer = requestAnimationFrame(step);
     };
@@ -207,7 +221,7 @@ find('export').onclick = async () => {
   const copiedImages = [];
   const report = message => { find('status').textContent = message; };
   try {
-    await watermarkReady;
+    await brandReady;
     const imageCopies = await Promise.allSettled(snapshot.map(async scene => {
       if (!scene.image) return;
       scene.image = await createImageBitmap(scene.image);
@@ -216,6 +230,7 @@ find('export').onclick = async () => {
     const failedCopy = imageCopies.find(result => result.status === 'rejected');
     if (failedCopy) throw failedCopy.reason;
     const { exportVideo } = await import('./export.js');
+    snapshot.push({ closing: true, details: { seconds: closingSeconds } });
     const blob = await exportVideo(snapshot, report);
     if (downloadURL) URL.revokeObjectURL(downloadURL);
     downloadURL = URL.createObjectURL(blob);
@@ -237,6 +252,6 @@ find('export').onclick = async () => {
 scenes.push(createScene());
 updateStructure();
 
-watermarkReady.then(() => { if (!timer) preview(); }).catch(() => {
-  find('status').textContent = 'Não foi possível carregar a marca-d’água de O Globo.';
+brandReady.then(() => { if (!timer) preview(); }).catch(() => {
+  find('status').textContent = 'Não foi possível carregar a marca ou o fechamento de O Globo.';
 });

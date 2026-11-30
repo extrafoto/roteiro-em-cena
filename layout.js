@@ -7,6 +7,11 @@ export const watermark = new Image();
 watermark.src = new URL('globo-logo.png', document.baseURI).href;
 export const watermarkReady = watermark.decode();
 
+export const closingSeconds = 4;
+const closingImage = new Image();
+closingImage.src = new URL('fechamento-globo.jpg', document.baseURI).href;
+export const brandReady = Promise.all([watermarkReady, closingImage.decode()]);
+
 export const font = '56px Arial, sans-serif';
 
 export function layout(ctx, text, mode) {
@@ -35,6 +40,16 @@ export function layout(ctx, text, mode) {
 }
 
 export function paint(ctx, scene, details, frame = entranceFrames, fade = 0) {
+  if (scene.closing) {
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, width, height);
+    if (closingImage.complete && closingImage.naturalWidth) {
+      ctx.globalAlpha = 1 - fade;
+      ctx.drawImage(closingImage, 0, 0, width, height);
+      ctx.globalAlpha = 1;
+    }
+    return;
+  }
   ctx.fillStyle = '#17221d';
   ctx.fillRect(0, 0, width, height);
   if (scene.image) {

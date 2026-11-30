@@ -20,7 +20,8 @@ export async function exportVideo(scenes, report) {
     for (const [index, scene] of scenes.entries()) {
       report('Renderizando cena ' + (index + 1) + ' de ' + scenes.length + '…');
       const files = [];
-      for (let frame = 0; frame < entranceFrames; frame += 1) {
+      const frameCount = scene.closing ? 1 : entranceFrames;
+      for (let frame = 0; frame < frameCount; frame += 1) {
         paint(ctx, scene, scene.details, frame);
         const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .94));
         if (!blob) throw new Error('Não foi possível gerar a imagem da cena.');
@@ -30,7 +31,7 @@ export async function exportVideo(scenes, report) {
       }
       const segment = 'cena-' + index + '.mp4';
       const frames = Math.round(scene.details.seconds * fps);
-      const filters = ['tpad=stop_mode=clone:stop=' + (frames - entranceFrames)];
+      const filters = ['tpad=stop_mode=clone:stop=' + (frames - frameCount)];
       if (index > 0) filters.push('fade=in:s=0:n=' + fadeFrames);
       if (index + 1 < scenes.length) filters.push('fade=out:s=' + (frames - 1 - fadeFrames) + ':n=' + fadeFrames);
       await run(['-framerate', String(fps), '-start_number', '0', '-i', 'frame-%d.jpg',
