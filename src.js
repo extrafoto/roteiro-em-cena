@@ -1,5 +1,5 @@
 import './style.css';
-import { layout, paint } from './layout.js';
+import { layout, paint, fps, fadeFrames, watermarkReady } from './layout.js';
 
 const find = id => document.getElementById(id);
 const ctx = find('frame').getContext('2d');
@@ -21,7 +21,7 @@ function createScene(text = '') {
 }
 
 function stop() {
-  clearTimeout(timer);
+  cancelAnimationFrame(timer);
   timer = undefined;
   find('play').textContent = '▶ Reproduzir';
 }
@@ -30,9 +30,9 @@ function details(scene) {
   return layout(ctx, scene.text, find('mode').value);
 }
 
-function preview() {
+function preview(frame, fade) {
   const scene = scenes[active];
-  paint(ctx, scene, details(scene));
+  paint(ctx, scene, details(scene), frame, fade);
   find('clock').textContent = 'Cena ' + (active + 1) + ' de ' + scenes.length;
 }
 
@@ -120,6 +120,7 @@ function renderEditor() {
     credit.maxLength = 100;
     credit.value = scene.credit;
     credit.addEventListener('input', () => {
+      stop();
       scene.credit = credit.value;
       active = index;
       refresh();
@@ -175,18 +176,29 @@ dialog.onclose = () => {
   updateStructure();
 };
 find('play').onclick = () => {
-  if (timer) { stop(); return; }
+  if (timer) { stop(); preview(); return; }
   active = 0;
-  const playNext = () => {
-    refresh();
-    find('play').textContent = '⏹ Parar';
-    timer = setTimeout(() => {
-      if (active + 1 >= scenes.length) { stop(); return; }
-      active += 1;
-      playNext();
-    }, details(scenes[active]).seconds * 1000);
+  const playNext = start => {
+    const frames = Math.round(details(scenes[active]).seconds * fps);
+    const step = now => {
+      const frame = Math.floor((now - start) * fps / 1000);
+      if (frame >= frames) {
+        if (active + 1 >= scenes.length) { stop(); preview(); return; }
+        active += 1;
+        refresh();
+        playNext(now);
+        return;
+      }
+      const fadeIn = active > 0 ? 1 - frame / fadeFrames : 0;
+      const fadeOut = active + 1 < scenes.length ? 1 - (frames - 1 - frame) / fadeFrames : 0;
+      preview(frame, Math.max(0, fadeIn, fadeOut));
+      timer = requestAnimationFrame(step);
+    };
+    timer = requestAnimationFrame(step);
   };
-  playNext();
+  refresh();
+  find('play').textContent = '⏹ Parar';
+  playNext(performance.now());
 };
 find('export').onclick = async () => {
   exporting = true;
@@ -195,6 +207,7 @@ find('export').onclick = async () => {
   const copiedImages = [];
   const report = message => { find('status').textContent = message; };
   try {
+    await watermarkReady;
     const imageCopies = await Promise.allSettled(snapshot.map(async scene => {
       if (!scene.image) return;
       scene.image = await createImageBitmap(scene.image);
@@ -223,3 +236,7 @@ find('export').onclick = async () => {
 
 scenes.push(createScene());
 updateStructure();
+
+watermarkReady.then(() => { if (!timer) preview(); }).catch(() => {
+  find('status').textContent = 'Não foi possível carregar a marca-d’água de O Globo.';
+});

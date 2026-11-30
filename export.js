@@ -1,5 +1,5 @@
 import { FFmpeg } from '@ffmpeg/ffmpeg';
-import { paint, width, height } from './layout.js';
+import { paint, width, height, fps, entranceFrames, fadeFrames } from './layout.js';
 
 export async function exportVideo(scenes, report) {
   const ffmpeg = new FFmpeg();
@@ -19,16 +19,25 @@ export async function exportVideo(scenes, report) {
     const segments = [];
     for (const [index, scene] of scenes.entries()) {
       report('Renderizando cena ' + (index + 1) + ' de ' + scenes.length + '…');
-      paint(ctx, scene, scene.details);
-      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .94));
-      if (!blob) throw new Error('Não foi possível gerar a imagem da cena.');
-      const frame = 'frame.jpg';
+      const files = [];
+      for (let frame = 0; frame < entranceFrames; frame += 1) {
+        paint(ctx, scene, scene.details, frame);
+        const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .94));
+        if (!blob) throw new Error('Não foi possível gerar a imagem da cena.');
+        const file = 'frame-' + frame + '.jpg';
+        await ffmpeg.writeFile(file, new Uint8Array(await blob.arrayBuffer()));
+        files.push(file);
+      }
       const segment = 'cena-' + index + '.mp4';
-      await ffmpeg.writeFile(frame, new Uint8Array(await blob.arrayBuffer()));
-      await run(['-loop', '1', '-framerate', '30', '-i', frame, '-t', String(scene.details.seconds),
+      const frames = Math.round(scene.details.seconds * fps);
+      const filters = ['tpad=stop_mode=clone:stop=' + (frames - entranceFrames)];
+      if (index > 0) filters.push('fade=in:s=0:n=' + fadeFrames);
+      if (index + 1 < scenes.length) filters.push('fade=out:s=' + (frames - 1 - fadeFrames) + ':n=' + fadeFrames);
+      await run(['-framerate', String(fps), '-start_number', '0', '-i', 'frame-%d.jpg',
+        '-vf', filters.join(','), '-frames:v', String(frames),
         '-an', '-c:v', 'libx264', '-threads', '1', '-preset', 'ultrafast', '-crf', '21',
         '-pix_fmt', 'yuv420p', segment]);
-      await ffmpeg.deleteFile(frame);
+      for (const file of files) await ffmpeg.deleteFile(file);
       segments.push("file '" + segment + "'");
     }
     await ffmpeg.writeFile('cenas.txt', new TextEncoder().encode(segments.join('\n')));

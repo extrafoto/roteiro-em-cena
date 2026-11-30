@@ -1,5 +1,12 @@
 export const width = 1080;
 export const height = 1920;
+export const fps = 30;
+export const entranceFrames = 16;
+export const fadeFrames = 8;
+export const watermark = new Image();
+watermark.src = new URL('globo-logo.png', document.baseURI).href;
+export const watermarkReady = watermark.decode();
+
 export const font = '56px Arial, sans-serif';
 
 export function layout(ctx, text, mode) {
@@ -27,7 +34,7 @@ export function layout(ctx, text, mode) {
   };
 }
 
-export function paint(ctx, scene, details) {
+export function paint(ctx, scene, details, frame = entranceFrames, fade = 0) {
   ctx.fillStyle = '#17221d';
   ctx.fillRect(0, 0, width, height);
   if (scene.image) {
@@ -44,6 +51,9 @@ export function paint(ctx, scene, details) {
   ctx.fillRect(0, 0, width, height);
   ctx.font = font;
   ctx.textBaseline = 'middle';
+  ctx.save();
+  const progress = Math.min(1, frame / (entranceFrames - 1));
+  ctx.translate(-width * (1 - progress) ** 3, 0);
   const start = 1430 - details.lines.length * 69;
   for (const [index, line] of details.lines.entries()) {
     const y = start + index * 69;
@@ -52,6 +62,7 @@ export function paint(ctx, scene, details) {
     ctx.fillStyle = '#fff';
     ctx.fillText(line, 91, y + 34);
   }
+  ctx.restore();
   if (scene.credit) {
     ctx.font = '32px Arial, sans-serif';
     ctx.fillStyle = '#101312cc';
@@ -61,5 +72,13 @@ export function paint(ctx, scene, details) {
     ctx.textAlign = 'right';
     ctx.fillText(scene.credit, 990, 160, 885);
     ctx.textAlign = 'left';
+  }
+  if (watermark.complete && watermark.naturalWidth) {
+    const logoWidth = 228;
+    ctx.drawImage(watermark, 78, 128, logoWidth, logoWidth * watermark.height / watermark.width);
+  }
+  if (fade > 0) {
+    ctx.fillStyle = 'rgba(0,0,0,' + fade + ')';
+    ctx.fillRect(0, 0, width, height);
   }
 }
