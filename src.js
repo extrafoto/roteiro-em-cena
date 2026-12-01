@@ -4,6 +4,8 @@ import { layout, paint, fps, fadeFrames, brandReady, closingSeconds, defaultLett
 const find = id => document.getElementById(id);
 const ctx = find('frame').getContext('2d');
 const scenes = [];
+const audioTracks = [];
+let selectedAudioId = '';
 let active = 0;
 let timer;
 let exporting = false;
@@ -222,13 +224,68 @@ function renderEditor() {
       updateStructure();
     });
     footer.append(attach, file, split, remove);
-    if (scene.image) footer.append(element('small', scene.filename), credit);
+    const creditLabel = element('label', 'Crédito da imagem (opcional)');
+    creditLabel.className = 'credit-field';
+    creditLabel.append(credit);
+    footer.append(creditLabel);
+    if (scene.image) footer.prepend(element('small', scene.filename));
     row.append(label, input, badge, positionRow, footer);
     return row;
   });
   find('editor').replaceChildren(...rows);
 }
 
+function renderAudioGallery() {
+  const gallery = find('audio-gallery');
+  if (!audioTracks.length) {
+    gallery.replaceChildren(element('p', 'Nenhum áudio adicionado. Importe MP3, WAV, M4A, AAC ou OGG para montar sua biblioteca nesta sessão.'));
+    gallery.firstChild.className = 'audio-empty';
+    return;
+  }
+  gallery.replaceChildren(...audioTracks.map(track => {
+    const item = element('div');
+    item.className = 'audio-item';
+    item.setAttribute('aria-current', String(track.id === selectedAudioId));
+    const info = element('div');
+    info.className = 'audio-info';
+    const title = element('strong', track.name);
+    const player = element('audio');
+    player.controls = true;
+    player.preload = 'metadata';
+    player.src = track.url;
+    const actions = element('div');
+    actions.className = 'audio-actions';
+    const select = element('button', track.id === selectedAudioId ? 'Selecionado' : 'Usar no vídeo', () => {
+      selectedAudioId = selectedAudioId === track.id ? '' : track.id;
+      renderAudioGallery();
+      refresh();
+    });
+    const remove = element('button', 'Remover', () => {
+      URL.revokeObjectURL(track.url);
+      audioTracks.splice(audioTracks.indexOf(track), 1);
+      if (selectedAudioId === track.id) selectedAudioId = '';
+      renderAudioGallery();
+      refresh();
+    });
+    info.append(title, player);
+    actions.append(select, remove);
+    item.append(info, actions);
+    return item;
+  }));
+}
+const audioInput = find('audio-files');
+find('add-audio').onclick = () => audioInput.click();
+audioInput.onchange = () => {
+  for (const file of audioInput.files || []) {
+    if (!file.type.startsWith('audio/') && !/\\.(mp3|wav|m4a|aac|ogg|webm)$/iu.test(file.name)) continue;
+    const track = { id: crypto.randomUUID(), file, name: file.name, url: URL.createObjectURL(file) };
+    audioTracks.push(track);
+    if (!selectedAudioId) selectedAudioId = track.id;
+  }
+  audioInput.value = '';
+  renderAudioGallery();
+  refresh();
+};
 find('add').onclick = () => {
   scenes.push(createScene());
   active = scenes.length - 1;
@@ -290,7 +347,8 @@ find('export').onclick = async () => {
     if (failedCopy) throw failedCopy.reason;
     const { exportVideo } = await import('./export.js');
     snapshot.push({ closing: true, details: { seconds: closingSeconds, defaultLetteringY, minLetteringY, maxLetteringY } });
-    const blob = await exportVideo(snapshot, report);
+    const selectedAudio = audioTracks.find(track => track.id === selectedAudioId)?.file || null;
+    const blob = await exportVideo(snapshot, report, selectedAudio);
     if (downloadURL) URL.revokeObjectURL(downloadURL);
     downloadURL = URL.createObjectURL(blob);
     const link = element('a', 'Baixar novamente');
@@ -309,6 +367,7 @@ find('export').onclick = async () => {
 };
 
 scenes.push(createScene());
+renderAudioGallery();
 updateStructure();
 
 brandReady.then(() => { if (!timer) preview(); }).catch(() => {
