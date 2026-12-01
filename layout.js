@@ -98,15 +98,14 @@ export function paint(ctx, scene, details, frame, fade = 0, layers = true) {
     ctx.fillText(line, 91, y + 34);
   }
   ctx.restore();
-  if (scene.credit) {
-    ctx.font = '32px Arial, sans-serif';
-    ctx.fillStyle = '#101312cc';
-    const creditWidth = Math.min(885, ctx.measureText(scene.credit).width) + 24;
-    ctx.fillRect(1002 - creditWidth, 134, creditWidth, 50);
+  if (scene.credit?.trim()) {
+    ctx.save();
+    ctx.font = '30px Arial, sans-serif';
     ctx.fillStyle = '#fff';
     ctx.textAlign = 'right';
-    ctx.fillText(scene.credit, 990, 160, 885);
-    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(scene.credit.trim(), 1002, 160, 640);
+    ctx.restore();
   }
   if (watermark.complete && watermark.naturalWidth) {
     const logoWidth = 228;
