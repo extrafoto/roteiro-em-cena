@@ -5,7 +5,7 @@ const find = id => document.getElementById(id);
 const ctx = find('frame').getContext('2d');
 const scenes = [];
 const audioTracks = Object.entries(import.meta.glob('./audio/*.{mp3,wav,m4a,aac,ogg,webm}', { eager: true, query: '?url', import: 'default' }))
-  .map(([path, url]) => ({ id: path, name: path.split('/').pop().replace(/\\.[^.]+$/u, ''), url }));
+  .map(([path, url]) => { const filename = path.split('/').pop(); return { id: path, filename, name: filename.slice(0, filename.lastIndexOf('.')) || filename, url }; });
 let selectedAudioId = '';
 let active = 0;
 let timer;
@@ -332,7 +332,7 @@ find('export').onclick = async () => {
     const { exportVideo } = await import('./export.js');
     snapshot.push({ closing: true, details: { seconds: closingSeconds, defaultLetteringY, minLetteringY, maxLetteringY } });
     const selectedTrack = audioTracks.find(track => track.id === selectedAudioId);
-    const selectedAudio = selectedTrack ? { name: selectedTrack.name, data: await fetch(selectedTrack.url).then(response => {
+    const selectedAudio = selectedTrack ? { name: selectedTrack.filename, data: await fetch(selectedTrack.url).then(response => {
       if (!response.ok) throw new Error('Não foi possível carregar a trilha selecionada.');
       return response.arrayBuffer();
     }) } : null;
