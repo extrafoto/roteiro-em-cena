@@ -67,9 +67,9 @@ export async function exportVideo(scenes, report, soundtrack = null) {
     let output = 'video.mp4';
     if (soundtrack) {
       report('Adicionando trilha sonora…');
-      const extension = /\\.([a-z0-9]+)$/iu.exec(soundtrack.name)?.[1]?.toLowerCase() || 'mp3';
+      const extension = soundtrack.name.includes('.') ? soundtrack.name.split('.').pop().toLowerCase() : 'mp3';
       await ffmpeg.writeFile('trilha.' + extension, new Uint8Array(soundtrack.data));
-      const duration = scenes.reduce((sum, scene) => sum + (scene.details?.seconds || 0), 0);
+      const duration = scenes.reduce((sum, scene) => sum + Math.round((scene.details?.seconds || 0) * fps), 0) / fps;
       await run(['-i', 'video.mp4', '-stream_loop', '-1', '-i', 'trilha.' + extension, '-map', '0:v:0', '-map', '1:a:0',
         '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-t', duration.toFixed(3),
         '-movflags', '+faststart', 'saida.mp4']);
