@@ -1,7 +1,7 @@
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { paint, width, height, fps, entranceFrames, fadeFrames, paintBackground, zoomAmount } from './layout.js';
 
-export async function exportVideo(scenes, report) {
+export async function exportVideo(scenes, report, soundtrack = null) {
   const ffmpeg = new FFmpeg();
   const canvas = Object.assign(document.createElement('canvas'), { width, height });
   const ctx = canvas.getContext('2d');
@@ -63,8 +63,19 @@ export async function exportVideo(scenes, report) {
       segments.push("file '" + segment + "'");
     }
     await ffmpeg.writeFile('cenas.txt', new TextEncoder().encode(segments.join('\n')));
-    await run(['-f', 'concat', '-safe', '0', '-i', 'cenas.txt', '-c', 'copy', '-movflags', '+faststart', 'saida.mp4']);
-    return new Blob([await ffmpeg.readFile('saida.mp4')], { type: 'video/mp4' });
+    await run(['-f', 'concat', '-safe', '0', '-i', 'cenas.txt', '-c', 'copy', '-movflags', '+faststart', 'video.mp4']);
+    let output = 'video.mp4';
+    if (soundtrack) {
+      report('Adicionando trilha sonora…');
+      const extension = /\\.([a-z0-9]+)$/iu.exec(soundtrack.name)?.[1]?.toLowerCase() || 'mp3';
+      await ffmpeg.writeFile('trilha.' + extension, new Uint8Array(soundtrack.data));
+      const duration = scenes.reduce((sum, scene) => sum + (scene.details?.seconds || 0), 0);
+      await run(['-i', 'video.mp4', '-i', 'trilha.' + extension, '-map', '0:v:0', '-map', '1:a:0',
+        '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-t', duration.toFixed(3),
+        '-shortest', '-movflags', '+faststart', 'saida.mp4']);
+      output = 'saida.mp4';
+    }
+    return new Blob([await ffmpeg.readFile(output)], { type: 'video/mp4' });
   } finally {
     ffmpeg.terminate();
   }
