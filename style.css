@@ -48,3 +48,18 @@ dialog::backdrop{background:#0009}
   accent-color: var(--accent);
 }
 .lettering-control button { font-size: 13px; }
+
+.audio-library{margin:0 0 18px}
+.audio-library .heading{align-items:flex-start}
+.audio-library .heading p{margin:6px 0 0}
+#audio-gallery{display:grid;gap:10px;margin-top:14px}
+.audio-item{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:10px;border:1px solid var(--border);border-radius:10px;background:#171a19}
+.audio-item[aria-current=true]{border-color:var(--accent)}
+.audio-info{display:grid;gap:7px;min-width:0}
+.audio-info strong{overflow-wrap:anywhere}
+.audio-info audio{width:min(100%,480px);height:34px}
+.audio-actions{display:flex;align-items:center;gap:8px}
+.audio-empty{color:var(--muted);padding:8px 0}
+.credit-field{min-width:min(100%,240px);flex:1}
+.credit-field input{width:100%}
+@media(max-width:520px){.audio-item{grid-template-columns:1fr}.audio-actions{justify-content:flex-start}}
