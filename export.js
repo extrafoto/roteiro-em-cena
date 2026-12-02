@@ -1,7 +1,7 @@
 import { FFmpeg } from '@ffmpeg/ffmpeg';
 import { paint, width, height, fps, entranceFrames, fadeFrames, paintBackground, zoomAmount } from './layout.js';
 
-export async function exportVideo(scenes, report, soundtrack = null) {
+export async function exportVideo(scenes, report) {
   const ffmpeg = new FFmpeg();
   const canvas = Object.assign(document.createElement('canvas'), { width, height });
   const ctx = canvas.getContext('2d');
@@ -64,6 +64,7 @@ export async function exportVideo(scenes, report, soundtrack = null) {
     }
     await ffmpeg.writeFile('cenas.txt', new TextEncoder().encode(segments.join('\n')));
     await run(['-f', 'concat', '-safe', '0', '-i', 'cenas.txt', '-c', 'copy', '-movflags', '+faststart', 'video.mp4']);
+    /* ÁUDIO PAUSADO — mux da trilha e alinhamento ao fim do vídeo.
     let output = 'video.mp4';
     if (soundtrack) {
       report('Adicionando trilha sonora…');
@@ -75,7 +76,8 @@ export async function exportVideo(scenes, report, soundtrack = null) {
         '-movflags', '+faststart', 'saida.mp4']);
       output = 'saida.mp4';
     }
-    return new Blob([await ffmpeg.readFile(output)], { type: 'video/mp4' });
+    */
+    return new Blob([await ffmpeg.readFile('video.mp4')], { type: 'video/mp4' });
   } finally {
     ffmpeg.terminate();
   }
