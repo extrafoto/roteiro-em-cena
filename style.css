@@ -49,6 +49,7 @@ dialog::backdrop{background:#0009}
 }
 .lettering-control button { font-size: 13px; }
 
+/* ÁUDIO PAUSADO — estilos reservados para a galeria.
 .audio-library{margin:0 0 18px}
 .audio-library .heading{align-items:flex-start}
 .audio-library .heading p{margin:6px 0 0}
@@ -60,6 +61,8 @@ dialog::backdrop{background:#0009}
 .audio-info audio{width:min(100%,480px);height:34px}
 .audio-actions{display:flex;align-items:center;gap:8px}
 .audio-empty{color:var(--muted);padding:8px 0}
+@media(max-width:520px){.audio-item{grid-template-columns:1fr}
+*/
 .credit-field{min-width:min(100%,240px);flex:1}
 .credit-field input{width:100%}
-@media(max-width:520px){.audio-item{grid-template-columns:1fr}.audio-actions{justify-content:flex-start}}
+.audio-actions{justify-content:flex-start}}
