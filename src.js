@@ -4,6 +4,11 @@ import { layout, paint, fps, fadeFrames, brandReady, closingSeconds, defaultLett
 const find = id => document.getElementById(id);
 const ctx = find('frame').getContext('2d');
 const scenes = [];
+/* ÁUDIO PAUSADO — catálogo de faixas reservado para retomada futura.
+const audioTracks = Object.entries(import.meta.glob('./audio/*.{mp3,wav,m4a,aac,ogg,webm}', { eager: true, query: '?url', import: 'default' }))
+  .map(([path, url]) => { const filename = path.split('/').pop(); return { id: path, filename, name: filename.slice(0, filename.lastIndexOf('.')) || filename, url }; });
+let selectedAudioId = '';
+*/
 let active = 0;
 let timer;
 let exporting = false;
@@ -222,13 +227,53 @@ function renderEditor() {
       updateStructure();
     });
     footer.append(attach, file, split, remove);
-    if (scene.image) footer.append(element('small', scene.filename), credit);
+    const creditLabel = element('label', 'Crédito da imagem (opcional)');
+    creditLabel.className = 'credit-field';
+    creditLabel.append(credit);
+    footer.append(creditLabel);
+    if (scene.image) footer.prepend(element('small', scene.filename));
     row.append(label, input, badge, positionRow, footer);
     return row;
   });
   find('editor').replaceChildren(...rows);
 }
 
+/* ÁUDIO PAUSADO — galeria para seleção e pré-escuta, a reativar quando houver hospedagem definida.
+function renderAudioGallery() {
+  const gallery = find('audio-gallery');
+  const choices = [];
+  const none = element('button', selectedAudioId ? 'Sem trilha' : 'Sem trilha · selecionado', () => {
+    selectedAudioId = '';
+    renderAudioGallery();
+  });
+  none.setAttribute('aria-pressed', String(!selectedAudioId));
+  choices.push(none);
+  if (!audioTracks.length) {
+    gallery.replaceChildren(...choices, element('p', 'Nenhuma trilha disponível. Adicione arquivos à pasta src/audio/ do projeto e publique novamente.'));
+    gallery.lastChild.className = 'audio-empty';
+    return;
+  }
+  gallery.replaceChildren(...choices, ...audioTracks.map(track => {
+    const item = element('div');
+    item.className = 'audio-item';
+    item.setAttribute('aria-current', String(track.id === selectedAudioId));
+    const info = element('div');
+    info.className = 'audio-info';
+    const title = element('strong', track.name);
+    const player = element('audio');
+    player.controls = true;
+    player.preload = 'metadata';
+    player.src = track.url;
+    const select = element('button', track.id === selectedAudioId ? 'Selecionado' : 'Usar no vídeo', () => {
+      selectedAudioId = track.id;
+      renderAudioGallery();
+    });
+    info.append(title, player);
+    item.append(info, select);
+    return item;
+  }));
+}
+*/
 find('add').onclick = () => {
   scenes.push(createScene());
   active = scenes.length - 1;
@@ -290,6 +335,14 @@ find('export').onclick = async () => {
     if (failedCopy) throw failedCopy.reason;
     const { exportVideo } = await import('./export.js');
     snapshot.push({ closing: true, details: { seconds: closingSeconds, defaultLetteringY, minLetteringY, maxLetteringY } });
+    /* ÁUDIO PAUSADO — obtenção da faixa selecionada para a exportação.
+    const selectedTrack = audioTracks.find(track => track.id === selectedAudioId);
+    const selectedAudio = selectedTrack ? { name: selectedTrack.filename, data: await fetch(selectedTrack.url).then(response => {
+      if (!response.ok) throw new Error('Não foi possível carregar a trilha selecionada.');
+      return response.arrayBuffer();
+    }) } : null;
+    const blob = await exportVideo(snapshot, report, selectedAudio);
+    */
     const blob = await exportVideo(snapshot, report);
     if (downloadURL) URL.revokeObjectURL(downloadURL);
     downloadURL = URL.createObjectURL(blob);
@@ -309,6 +362,7 @@ find('export').onclick = async () => {
 };
 
 scenes.push(createScene());
+// ÁUDIO PAUSADO: renderAudioGallery();
 updateStructure();
 
 brandReady.then(() => { if (!timer) preview(); }).catch(() => {

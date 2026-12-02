@@ -63,8 +63,21 @@ export async function exportVideo(scenes, report) {
       segments.push("file '" + segment + "'");
     }
     await ffmpeg.writeFile('cenas.txt', new TextEncoder().encode(segments.join('\n')));
-    await run(['-f', 'concat', '-safe', '0', '-i', 'cenas.txt', '-c', 'copy', '-movflags', '+faststart', 'saida.mp4']);
-    return new Blob([await ffmpeg.readFile('saida.mp4')], { type: 'video/mp4' });
+    await run(['-f', 'concat', '-safe', '0', '-i', 'cenas.txt', '-c', 'copy', '-movflags', '+faststart', 'video.mp4']);
+    /* ÁUDIO PAUSADO — mux da trilha e alinhamento ao fim do vídeo.
+    let output = 'video.mp4';
+    if (soundtrack) {
+      report('Adicionando trilha sonora…');
+      const extension = soundtrack.name.includes('.') ? soundtrack.name.split('.').pop().toLowerCase() : 'mp3';
+      await ffmpeg.writeFile('trilha.' + extension, new Uint8Array(soundtrack.data));
+      const duration = scenes.reduce((sum, scene) => sum + Math.round((scene.details?.seconds || 0) * fps), 0) / fps;
+      await run(['-i', 'video.mp4', '-stream_loop', '-1', '-i', 'trilha.' + extension, '-map', '0:v:0', '-map', '1:a:0',
+        '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-t', duration.toFixed(3),
+        '-movflags', '+faststart', 'saida.mp4']);
+      output = 'saida.mp4';
+    }
+    */
+    return new Blob([await ffmpeg.readFile('video.mp4')], { type: 'video/mp4' });
   } finally {
     ffmpeg.terminate();
   }
