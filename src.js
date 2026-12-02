@@ -4,9 +4,11 @@ import { layout, paint, fps, fadeFrames, brandReady, closingSeconds, defaultLett
 const find = id => document.getElementById(id);
 const ctx = find('frame').getContext('2d');
 const scenes = [];
+/* ÁUDIO PAUSADO — catálogo de faixas reservado para retomada futura.
 const audioTracks = Object.entries(import.meta.glob('./audio/*.{mp3,wav,m4a,aac,ogg,webm}', { eager: true, query: '?url', import: 'default' }))
   .map(([path, url]) => { const filename = path.split('/').pop(); return { id: path, filename, name: filename.slice(0, filename.lastIndexOf('.')) || filename, url }; });
 let selectedAudioId = '';
+*/
 let active = 0;
 let timer;
 let exporting = false;
@@ -236,6 +238,7 @@ function renderEditor() {
   find('editor').replaceChildren(...rows);
 }
 
+/* ÁUDIO PAUSADO — galeria para seleção e pré-escuta, a reativar quando houver hospedagem definida.
 function renderAudioGallery() {
   const gallery = find('audio-gallery');
   const choices = [];
@@ -270,6 +273,7 @@ function renderAudioGallery() {
     return item;
   }));
 }
+*/
 find('add').onclick = () => {
   scenes.push(createScene());
   active = scenes.length - 1;
@@ -331,12 +335,15 @@ find('export').onclick = async () => {
     if (failedCopy) throw failedCopy.reason;
     const { exportVideo } = await import('./export.js');
     snapshot.push({ closing: true, details: { seconds: closingSeconds, defaultLetteringY, minLetteringY, maxLetteringY } });
+    /* ÁUDIO PAUSADO — obtenção da faixa selecionada para a exportação.
     const selectedTrack = audioTracks.find(track => track.id === selectedAudioId);
     const selectedAudio = selectedTrack ? { name: selectedTrack.filename, data: await fetch(selectedTrack.url).then(response => {
       if (!response.ok) throw new Error('Não foi possível carregar a trilha selecionada.');
       return response.arrayBuffer();
     }) } : null;
     const blob = await exportVideo(snapshot, report, selectedAudio);
+    */
+    const blob = await exportVideo(snapshot, report);
     if (downloadURL) URL.revokeObjectURL(downloadURL);
     downloadURL = URL.createObjectURL(blob);
     const link = element('a', 'Baixar novamente');
@@ -355,7 +362,7 @@ find('export').onclick = async () => {
 };
 
 scenes.push(createScene());
-renderAudioGallery();
+// ÁUDIO PAUSADO: renderAudioGallery();
 updateStructure();
 
 brandReady.then(() => { if (!timer) preview(); }).catch(() => {
